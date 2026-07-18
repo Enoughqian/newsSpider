@@ -17,8 +17,6 @@ import importlib
 from copy import deepcopy
 
 def extract(data):
-    # print(data)
-    print("==================")
     # 读取信息
     page_content = data["data"]
 
@@ -43,8 +41,7 @@ def extract(data):
     pic_set = ""
     publish_date = datetime.now()
     if not data["err_code"]:
-        # try:
-        if True:
+        try:
             # 文章原始信息表入库
             with Session(engine, autoflush=False) as db:
                 smt = select(NewsOrigin).where(NewsOrigin.unique_id == unique_id)
@@ -78,9 +75,6 @@ def extract(data):
                 extract_page_func = getattr(extract_charge_name, other_ruler)
                 temp_content = deepcopy(page_content)
                 temp_content_xpath = html_params["content"]
-                print(temp_content[:100])
-                print("===========")
-                print(temp_content_xpath)
                 content = extract_page_func(temp_content, temp_content_xpath)
                 content = "\n".join([mm.strip().replace("\n", " ") for mm in content if mm.strip() != ""])
             else:
@@ -155,8 +149,8 @@ def extract(data):
                     db.add(exist_data)
                     db.commit()
                     final_status = 1
-        # except:
-        #     final_status = 0
+        except:
+            final_status = 0
     else:
         final_status = 0
     
