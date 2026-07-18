@@ -81,40 +81,49 @@ if __name__ == "__main__":
     # print(result_all)
 
     # data = {
-    #     "platform_id": "1000",
-    #     "link": "https://allafrica.com/latest/?page=1",
+    #     "platform_id": "1028",
+    #     "link": "https://www.armyrecognition.com/news/army-news",
     #     "spider_list_func": "spider_rget",
     #     "extract_list_func": "extract_list_html",
     #     "extract_list_params": {
-    #         "link": "//ul[@class='stories']/li/a/@href",
-    #         "title": "//ul[@class='stories']/li/a/p[@class='title']/span[@class='headline']/text()",
-    #         "institution": "//ul[@class='stories']/li/a/p[@class='source']/text()",
-    #         "country": "//ul[@class='stories']/li/a/p[@class='title']/span[@class='location']/text()"
+    #         "link":"//div[@class='uk-margin-top']/a/@href",
+    #         "title":"//h3[@class='el-title uk-card-title uk-margin-top uk-margin-remove-bottom']/a/text()",
+    #         "institution":"//x",
+    #         "country":"//x"
     #     }
     # }
     # result = spider_list(data)
+    # # print(result)
     # result_all = extract_list(result)
     # print(result_all)
 
     data = {
-        "id": 102437,
-        "platform_id": "1028",
-        "link": "https://www.armyrecognition.com/news/army-news/2025/alert-russo-belarusian-zapad-2025-drill-with-oreshnik-hypersonic-missile-sparks-concerns-of-renewed-offensive-tactics",
-        "title": "Alert: Russo-Belarusian Zapad 2025 Drill With Oreshnik Hypersonic Missile Raises Concerns of Offensive Tactics.",
+        "id": 239607,
+        "platform_id": "1035",
+        "link": "https://www.israelnationalnews.com/news/430343",
+        "title": "US deploying dozens more aerial refuelers to Israel amid escalating Iran tensions",
         "spider_page_func": "spider_rget",
         "extract_page_func": "extract_page_html",
-        "extract_page_params": {"content":"//div[@class='uk-panel uk-margin']/p/text()","pic_set":"//x","publish_date":"//a[@class='el-content uk-disabled']/text()"},
-        "date_type": 13,
-        "other_ruler": "div_filter_a1",
-        "domain": "www.armyrecognition.com"
+        "extract_page_params": {
+            "content": "//div[@id='articleContent']/p//text()",
+            "pic_set": "//figure[@class='article-image']/img/@src",
+            "publish_date": "//time[@class='article-date-gregorian']/span/text()"
+        },
+        "date_type": 5,
+        "other_ruler": "p_filter_span_filter_a",
+        "domain": "www.israelnationalnews.com"
     }
 
     result = spider_page(data)
-    print(result["data"])
-    with open("test.html","w") as f:
-        f.write(result["data"])
     result = extract_page(result)
+
     print(result)
+
+    # print(result["data"])
+    # with open("test.html","w") as f:
+    #     f.write(result["data"])
+    # result = extract_page(result)
+    # print(result)
 
     # data = {
     #     "platform_id": "1001",
