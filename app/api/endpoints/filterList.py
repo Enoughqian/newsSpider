@@ -91,7 +91,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             已生成未处理
             运营已处理
             已推送正式库
-            插件手动提交: platform_id=plugin 且未推正式库
+            已生成未处理（插件）: platform_id=plugin 且 abstract_state=1、edit_state=0
     '''
     try:
         abstract_state = None
@@ -109,10 +109,11 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             edit_state = 1
         elif state == "已推送正式库":
             edit_state = 2
-        elif state == "插件手动提交":
+        elif state in ("已生成未处理（插件）", "插件手动提交"):
+            # 与「已生成未处理」相同编辑态，仅限插件入库
             abstract_state = 1
+            edit_state = 0
             plugin_only = True
-            edit_states = [0, 1]  # 未推送，避免与「已推送正式库」重复
         else:
             # 默认值是已生成未处理
             abstract_state = 1
