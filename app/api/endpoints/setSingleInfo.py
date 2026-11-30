@@ -267,7 +267,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                     FormalNews.id == temp_id
                 )
 
-                # 下载图片
+                # 下载图片（线上逻辑：PIL 统一转 JPEG 后上传 COS）
                 headers = {
                     'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36',
                 }
@@ -275,7 +275,46 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                     response = requests.get(temp_pic_set, timeout=5, headers=headers)
                     rb_data = response.content
                     
-                    if "html" not in str(response.text):
+                    # 检查是否真的是图片（而不是HTML页面）
+                    content_type = response.headers.get('content-type', '').lower()
+                    is_image = 'image' in content_type or not any(keyword in str(response.text)[:500] for keyword in ['<html', '<!DOCTYPE'])
+                    
+                    if is_image:
+                        # 使用PIL处理图片，统一转为JPEG格式
+                        try:
+                            from PIL import Image
+                            import io
+                            
+                            # 用PIL打开图片数据
+                            img = Image.open(io.BytesIO(rb_data))
+                            
+                            # 处理不同模式的图片，全部转为RGB（JPEG格式要求）
+                            if img.mode in ('RGBA', 'LA', 'P'):
+                                # 透明图片：创建白色背景
+                                background = Image.new('RGB', img.size, (255, 255, 255))
+                                if img.mode == 'P':
+                                    img = img.convert('RGBA')
+                                # 处理透明通道
+                                if img.mode == 'RGBA':
+                                    background.paste(img, mask=img.split()[-1])
+                                else:
+                                    background.paste(img)
+                                img = background
+                            else:
+                                # 其他模式直接转RGB
+                                img = img.convert('RGB')
+                            
+                            # 保存为标准的JPEG格式到内存
+                            output_buffer = io.BytesIO()
+                            img.save(output_buffer, format='JPEG', quality=85)
+                            rb_data = output_buffer.getvalue()  # 替换原始数据为转换后的JPEG数据
+                            
+                        except Exception as e:
+                            print(f"图片格式转换失败: {temp_pic_set}, 错误: {e}")
+                            # 如果转换失败，尝试直接使用原始数据（但可能会在Word中显示不了）
+                            pass
+                        
+                        # 上传到COS
                         path = "upload_image/{}.jpg".format(temp_id)
                         link_str = upload_to_cos(rb_data, path)
                         if link_str:
@@ -283,8 +322,12 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                         else:
                             temp_pic_set = ""
                     else:
+                        # 不是图片，返回空
                         temp_pic_set = ""
-                except:
+                        print(f"URL不是图片: {temp_pic_set}")
+                        
+                except Exception as e:
+                    print(f"图片下载失败: {temp_pic_set}, 错误: {e}")
                     temp_pic_set = ""
                     
                 temp_data = db.exec(smt).one_or_none()
