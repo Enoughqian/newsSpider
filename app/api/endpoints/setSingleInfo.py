@@ -16,6 +16,7 @@ from loguru import logger
 from sqlmodel import Session, select, update, func, or_
 from app.tools.tools import upload_to_cos
 from datetime import datetime
+from urllib.parse import urlparse
 import json
 import requests
 import os
@@ -25,6 +26,47 @@ import numpy as np
 from copy import deepcopy
 
 router = APIRouter(prefix="/setSingleInfo")
+
+PLUGIN_PLATFORM_ID = 'plugin'
+PLUGIN_WEB_NAME = 'plugin'
+
+
+def _domain_from_link(link: str) -> str:
+    raw = (link or '').strip()
+    if not raw:
+        return ''
+    if '://' not in raw:
+        raw = 'https://' + raw
+    host = urlparse(raw).netloc.lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return host
+
+
+def resolve_platform_meta(db: Session, platform_id: str, link: str = ''):
+    """查 platform_info；插件入库无站点配置时回退为 plugin。"""
+    if platform_id == PLUGIN_PLATFORM_ID:
+        return PLUGIN_PLATFORM_ID, PLUGIN_WEB_NAME, _domain_from_link(link) or PLUGIN_PLATFORM_ID
+    smt = select(
+        PlatformInfo.domain,
+        PlatformInfo.web_name,
+        PlatformInfo.platform_id
+    ).where(
+        PlatformInfo.platform_id == platform_id
+    )
+    row = db.exec(smt).one_or_none()
+    if not row:
+        return (
+            platform_id or PLUGIN_PLATFORM_ID,
+            PLUGIN_WEB_NAME if platform_id == PLUGIN_PLATFORM_ID else (platform_id or PLUGIN_WEB_NAME),
+            _domain_from_link(link) or (platform_id or ''),
+        )
+    return row.platform_id, row.web_name, row.domain
+
+
+def ingest_source_for(platform_id: str) -> str:
+    return 'plugin' if platform_id == PLUGIN_PLATFORM_ID else 'scheduler'
+
 
 # 接口任务: 编辑信息, 保存某一条的某一个项目的编辑结果,保存到detail表中; 当前条编辑完后, 数据保存到detail表和正式表中
 
@@ -70,19 +112,9 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             db.add(temp_result)
             db.commit()
 
-            # 获取基础信息
-            smt = select(
-                PlatformInfo.domain,
-                PlatformInfo.web_name,
-                PlatformInfo.platform_id
-            ).where(
-                PlatformInfo.platform_id == temp_result.platform_id
+            temp_platform_id, temp_platform_web_name, temp_platform_domain = resolve_platform_meta(
+                db, temp_result.platform_id, getattr(temp_result, 'link', '') or ''
             )
-
-            temp_platform_data = db.exec(smt).one_or_none()
-            temp_platform_id = temp_platform_data.platform_id
-            temp_platform_web_name = temp_platform_data.web_name
-            temp_platform_domain = temp_platform_data.domain
 
             # 编辑正式库
             smt = select(
@@ -114,6 +146,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             temp_data.main_classify = temp_result.main_classify
             temp_data.keyword = temp_result.keyword
             temp_data.extract_country = temp_result.extract_country
+            temp_data.ingest_source = ingest_source_for(temp_platform_id)
             temp_data.update_time = datetime.now()
             
             db.add(temp_data)
@@ -223,18 +256,9 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                 temp_keyword = temp_data.keyword
                 temp_extract_country = temp_data.extract_country
                 
-                smt = select(
-                    PlatformInfo.domain,
-                    PlatformInfo.web_name,
-                    PlatformInfo.platform_id
-                ).where(
-                    PlatformInfo.platform_id == temp_platform_id
+                temp_platform_id, temp_platform_web_name, temp_platform_domain = resolve_platform_meta(
+                    db, temp_platform_id, temp_link or ''
                 )
-
-                temp_platform_data = db.exec(smt).one_or_none()
-                temp_platform_id = temp_platform_data.platform_id
-                temp_platform_web_name = temp_platform_data.web_name
-                temp_platform_domain = temp_platform_data.domain
 
                 # 入库
                 smt = select(
@@ -282,6 +306,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                 temp_data.main_classify = temp_main_classify
                 temp_data.keyword = temp_keyword
                 temp_data.extract_country = temp_extract_country
+                temp_data.ingest_source = ingest_source_for(temp_platform_id)
                 temp_data.update_time = datetime.now()
                 
                 db.add(temp_data)

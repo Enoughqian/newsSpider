@@ -90,10 +90,14 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             已抓取未生成: 
             已生成未处理
             运营已处理
+            已推送正式库
+            插件手动提交: platform_id=plugin 且未推正式库
     '''
     try:
         abstract_state = None
         edit_state = None
+        edit_states = None
+        plugin_only = False
 
         if state == "已抓取未生成":
             abstract_state = 0
@@ -105,6 +109,10 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             edit_state = 1
         elif state == "已推送正式库":
             edit_state = 2
+        elif state == "插件手动提交":
+            abstract_state = 1
+            plugin_only = True
+            edit_states = [0, 1]  # 未推送，避免与「已推送正式库」重复
         else:
             # 默认值是已生成未处理
             abstract_state = 1
@@ -185,8 +193,14 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
         if abstract_state is not None:
             filters.append(NewsDetail.abstract_state == abstract_state)
         
+        # 插件手动提交分支
+        if plugin_only:
+            filters.append(NewsDetail.platform_id == 'plugin')
+
         # 编辑状态判断
-        if edit_state is not None:
+        if edit_states is not None:
+            filters.append(NewsDetail.edit_state.in_(edit_states))
+        elif edit_state is not None:
             filters.append(NewsDetail.edit_state == edit_state)
     except Exception as e:
         return_format_json["err_code"] = 1
