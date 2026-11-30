@@ -15,7 +15,8 @@ from app.api.endpoints import (
     genWordFile,
     Login,
     getShowNews,
-    test
+    test,
+    manualSubmit,
 )
 
 api_router = APIRouter()
@@ -35,3 +36,4 @@ api_router.include_router(genWordFile.router, tags=["genWordFile"])
 api_router.include_router(Login.router, tags=["Login"])
 api_router.include_router(getShowNews.router, tags=["getShowNews"])
 api_router.include_router(test.router, tags = ["test"])
+api_router.include_router(manualSubmit.router, tags=["manualSubmit"])

@@ -22,4 +22,5 @@ class FormalNews(SQLModel, table=True):
     classify: str
     keyword: str
     extract_country: int
+    ingest_source: Optional[str] = Field(default='scheduler')  # scheduler=定时流水线, plugin=插件手动提交
     update_time: datetime

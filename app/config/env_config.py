@@ -56,5 +56,8 @@ class Config(BaseSettings):
     XIAONIU_APP_ID: str = os.getenv("XIAONIU_APP_ID")
     XIAONIU_APP_KEY: str = os.getenv("XIAONIU_APP_KEY")
 
+    # 插件手动提交鉴权（Chrome 扩展 POST /manual/submit）
+    MANUAL_SUBMIT_TOKEN: str = os.getenv("MANUAL_SUBMIT_TOKEN", "") or ""
+
     
 settings = Config()

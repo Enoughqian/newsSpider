@@ -56,6 +56,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
         主题: topic
         中文标题包含: title_translate_keyword    title_translate
         关键词包含: contain_keyword            keyword
+        入库来源标记: ingest_source            plugin / scheduler（空或不传=全部）
     '''
 
     try:
@@ -86,6 +87,13 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
     topic = rs.get("topic", [])
     title_translate_keyword = rs.get("title_translate_keyword", None)
     contain_keyword = rs.get("contain_keyword",None)
+    ingest_source = rs.get("ingest_source", None)
+    if ingest_source is not None:
+        ingest_source = str(ingest_source).strip() or None
+        if ingest_source and ingest_source not in ("plugin", "scheduler"):
+            return_format_json["err_code"] = 3
+            return_format_json["msg"] = "ingest_source 仅支持 plugin 或 scheduler"
+            return return_format_json
     
     try:
         # 过滤
@@ -107,6 +115,10 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
         # 过滤主题
         if topic:
             filters.append(or_(*[FormalNews.main_classify.like(f"%{temp_topic}%") for temp_topic in topic]))
+
+        # 按入库来源标记筛选（newAnalysis 写入的 ingest_source）
+        if ingest_source:
+            filters.append(FormalNews.ingest_source == ingest_source)
 
     except Exception as e:
         return_format_json["err_code"] = 1

@@ -98,6 +98,19 @@ def upload_page():
     # 关键词包含
     contain_keyword_filter = st.text_input("中文关键词包含", value=None)
 
+    # 入库来源标记（plugin=插件手动提交, scheduler=定时流水线）
+    ingest_source_label = st.selectbox(
+        "入库来源标记",
+        ["全部", "插件手动提交", "定时流水线"],
+        index=0,
+    )
+    ingest_source_map = {
+        "全部": None,
+        "插件手动提交": "plugin",
+        "定时流水线": "scheduler",
+    }
+    ingest_source_filter = ingest_source_map[ingest_source_label]
+
     filtered_news = []
 
     if st.button("确认筛选"):
@@ -106,8 +119,10 @@ def upload_page():
             "refreshenddate": refresh_end_date,
             "topic": topic_filter,
             "title_translate_keyword": title_translate_keyword_filter,
-            "contain_keyword": contain_keyword_filter
+            "contain_keyword": contain_keyword_filter,
         }
+        if ingest_source_filter:
+            params["ingest_source"] = ingest_source_filter
     
         # 发送请求获取数据
         filtered_news = fetch_news(params)
