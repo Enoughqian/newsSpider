@@ -159,7 +159,14 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
             if "pic_set" in data.keys():
                 if data["pic_set"] == "":
                     data["pic_set"] = "xx"
+            # 全文翻译已废弃；插件入库常为 None，允许空
+            if not str(data.get("translate") or "").strip():
+                data["translate"] = "xx"
+            # 前端会把 ctype/id 等一并塞进 data，空值检查跳过非正文字段
+            skip_empty_keys = {"ctype", "id", "translate", "pic_set"}
             for temp_key in data.keys():
+                if temp_key in skip_empty_keys:
+                    continue
                 temp_content = str(data[temp_key]).strip()
                 if not len(temp_content):
                     state = 0
@@ -218,13 +225,17 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                     return_format_json["msg"] = "数据没找到!"
                     return_format_json["err_code"] = 4
             elif len(data) > 1:
-                # 多条的处理逻辑
+                # 多条的处理逻辑（translate 已废弃，缺失时回退库内原值）
                 abstract = data["abstract"]
-                translate = data["translate"]
                 keyword = data["keyword"]
                 title_translate = data["title_translate"]
                 content = data["content"]
-                pic_set = str(data.get("pic_set",""))
+                pic_set = str(data.get("pic_set", ""))
+                translate_raw = str(data.get("translate") or "").strip()
+                if translate_raw in ("", "xx"):
+                    translate = (getattr(temp_data, "translate", None) or "") if temp_data else ""
+                else:
+                    translate = translate_raw
 
                 if temp_data:
                     temp_data.abstract = abstract
@@ -232,6 +243,12 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                     temp_data.keyword = keyword
                     temp_data.content = content
                     temp_data.title_translate = title_translate
+                    if "main_classify" in data and str(data.get("main_classify") or "").strip():
+                        temp_data.main_classify = str(data["main_classify"]).strip()
+                    if "classify" in data and str(data.get("classify") or "").strip():
+                        temp_data.classify = str(data["classify"]).strip()
+                    if "country" in data and str(data.get("country") or "").strip():
+                        temp_data.extract_country = str(data["country"]).strip()
                     temp_data.edit_state = 2
                     temp_data.update_time = datetime.now()
                     temp_data.pic_set = pic_set if "http" in pic_set else ""
@@ -358,6 +375,7 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                 return_format_json["share_link"] = "http://news.deftrack.com/index.html?id=" + str(temp_id)
 
         except Exception as e:
+            logger.exception("setSingleInfo failed unique_id={} err={}", unique_id, e)
             return_format_json["msg"] = "处理失败!"
             return_format_json["err_code"] = 6
         return return_format_json
