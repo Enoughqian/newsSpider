@@ -1,21 +1,24 @@
 """Chrome 插件提交详情页原始 HTML → news_manual_origin。"""
 from datetime import datetime
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 from sqlalchemy import text
-from sqlmodel import Session, or_, select
+from sqlmodel import Session, select
 
 from app.api import deps
 from app.config.env_config import settings
+from app.model.list_task import ListTask
 from app.model.news_manual_origin import NewsManualOrigin
-from app.model.platform_info import PlatformInfo
-from app.tools.match_platform import match_platform
 
 router = APIRouter(prefix="/manual")
 
 STATUS_PENDING = 0
+# 插件入库统一标识，不再按 platform_info 域名匹配
+PLUGIN_PLATFORM_ID = 'plugin'
+PLUGIN_WEB_NAME = 'plugin'
 
 
 def _auth_ok(request: Request) -> bool:
@@ -26,6 +29,18 @@ def _auth_ok(request: Request) -> bool:
     if header.startswith('Bearer '):
         return header[7:].strip() == token
     return (request.headers.get('X-Manual-Token') or '').strip() == token
+
+
+def _domain_from_url(url: str) -> str:
+    raw = (url or '').strip()
+    if not raw:
+        return ''
+    if '://' not in raw:
+        raw = 'https://' + raw
+    host = urlparse(raw).netloc.lower()
+    if host.startswith('www.'):
+        host = host[4:]
+    return host
 
 
 def ensure_schema(db: Session) -> None:
@@ -82,22 +97,30 @@ async def manual_submit(request: Request, db: Session = Depends(deps.get_db)):
     if not isinstance(html, str) or len(html.strip()) < 20:
         return JSONResponse({'status': 'error', 'message': '缺少 html'}, status_code=400)
 
+    url = url.strip()
+    link_key = url[:255]
+
     try:
         ensure_schema(db)
-        platforms = db.exec(
-            select(PlatformInfo).where(
-                or_(PlatformInfo.state == 1, PlatformInfo.state.is_(None))
+
+        # 不区分平台：只要 list_task 里已有该链接，直接拒绝
+        existing = db.exec(
+            select(ListTask.id).where(ListTask.link == link_key)
+        ).first()
+        if existing is not None:
+            return JSONResponse(
+                {'status': 'error', 'message': '已经在平台中', 'news_id': existing},
+                status_code=409,
             )
-        ).all()
-        platform = match_platform(url, platforms) or {}
+
         now = datetime.now()
         row = NewsManualOrigin(
-            url=url.strip()[:1024],
+            url=url[:1024],
             page_title=(body.get('title') or body.get('page_title') or '')[:512] or None,
             origin_html=html,
-            platform_id=platform.get('platform_id'),
-            web_name=platform.get('web_name'),
-            domain=platform.get('domain'),
+            platform_id=PLUGIN_PLATFORM_ID,
+            web_name=PLUGIN_WEB_NAME,
+            domain=_domain_from_url(url)[:255] or None,
             submitter=(body.get('submitter') or '')[:100] or None,
             status=STATUS_PENDING,
             retry_count=0,
