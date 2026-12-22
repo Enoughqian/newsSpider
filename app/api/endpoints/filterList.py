@@ -122,8 +122,14 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
         # 过滤
         filters = []
 
-        # 筛选
-        statement = select(NewsDetail)
+        # 列表只取展示字段，避免把 content/feature 等大字段整行读出
+        statement = select(
+            NewsDetail.unique_id,
+            NewsDetail.title,
+            NewsDetail.link,
+            NewsDetail.extract_country,
+            NewsDetail.title_translate,
+        )
 
         # 过滤国家
         if country:
@@ -224,12 +230,9 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
         total_count = db.exec(count_statement).one()
 
         for temp_data in results:
-            temp_title = temp_data.title
-            temp_link = temp_data.link
-            temp_country = temp_data.extract_country
-            temp_trans_title = temp_data.title_translate
+            temp_id, temp_title, temp_link, temp_country, temp_trans_title = temp_data
             temp_result = {
-                "id": temp_data.unique_id,
+                "id": temp_id,
                 "title": temp_title,
                 "link": temp_link,
                 "country": temp_country,
