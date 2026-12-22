@@ -158,9 +158,8 @@ def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
             if "pic_set" in data.keys():
                 if data["pic_set"] == "":
                     data["pic_set"] = "xx"
-            # 全文翻译已废弃；插件入库常为 None，允许空
-            if not str(data.get("translate") or "").strip():
-                data["translate"] = "xx"
+            # 全文翻译已废弃，允许空；不要把缺省 translate 写回 data，
+            # 否则单字段编辑（如仅 title_translate）会被当成多字段推送
             # 前端会把 ctype/id 等一并塞进 data，空值检查跳过非正文字段
             skip_empty_keys = {"ctype", "id", "translate", "pic_set"}
             for temp_key in data.keys():
@@ -189,11 +188,14 @@ def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
             )
             temp_data = db.exec(smt).one_or_none()
 
-            if len(data) == 1:
+            # 元字段不参与单条/推送分支判断
+            meta_keys = {"ctype", "id"}
+            edit_keys = [k for k in data.keys() if k not in meta_keys]
+
+            if len(edit_keys) == 1:
                 # 获取处理项目
-                target_key = list(data.keys())[0]
-                target_content = list(data.values())[0]
-                target_content = str(target_content)
+                target_key = edit_keys[0]
+                target_content = str(data[target_key])
                 
                 if temp_data:
                     if target_key == "abstract":
@@ -223,8 +225,15 @@ def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
                 else:
                     return_format_json["msg"] = "数据没找到!"
                     return_format_json["err_code"] = 4
-            elif len(data) > 1:
+            elif len(edit_keys) > 1:
                 # 多条的处理逻辑（translate 已废弃，缺失时回退库内原值）
+                required_keys = ("abstract", "keyword", "title_translate", "content")
+                missing = [k for k in required_keys if k not in data]
+                if missing:
+                    return_format_json["err_code"] = 2
+                    return_format_json["msg"] = "输入内容存在空"
+                    print(return_format_json)
+                    return return_format_json
                 abstract = data["abstract"]
                 keyword = data["keyword"]
                 title_translate = data["title_translate"]
