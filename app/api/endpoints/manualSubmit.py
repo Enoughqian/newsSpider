@@ -2,7 +2,7 @@
 from datetime import datetime
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 from loguru import logger
 from sqlalchemy import text
@@ -82,12 +82,11 @@ def ensure_schema(db: Session) -> None:
 
 
 @router.post("/submit")
-async def manual_submit(request: Request, db: Session = Depends(deps.get_db)):
+def manual_submit(request: Request, body: dict = Body(default={}), db: Session = Depends(deps.get_db)):
     """Chrome 插件提交详情页原始 HTML，写入 news_manual_origin 待 worker 处理。"""
     if not _auth_ok(request):
         return JSONResponse({'status': 'error', 'message': '未授权'}, status_code=401)
 
-    body = await request.json()
     if not isinstance(body, dict):
         body = {}
     url = body.get('url')

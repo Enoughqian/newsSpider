@@ -7,7 +7,7 @@ import redis
 from app.config.env_config import settings
 from app.io.session import engine
 
-async def get_db() -> Session:
+def get_db() -> Session:
     with Session(engine, autoflush=False) as db:
         yield db
 

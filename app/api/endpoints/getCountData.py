@@ -23,7 +23,7 @@ import numpy as np
 router = APIRouter(prefix="/getCountData")
 # 接口连接
 @router.get("")  
-async def endpoint(ctype = 1, db: Session = Depends(deps.get_db), ):
+def endpoint(ctype = 1, db: Session = Depends(deps.get_db), ):
     '''
     datestr
     spider_platform_num

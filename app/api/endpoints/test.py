@@ -1,7 +1,7 @@
 from typing import Any, List
 from fastapi import FastAPI, WebSocket, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, ORJSONResponse
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlmodel import select, Session, and_
 from sqlalchemy.sql.expression import func
 from app.api import deps
@@ -20,7 +20,6 @@ router = APIRouter(prefix="/test")
 
 # 接口连接
 @router.post("/")  
-async def endpoint(request: Request):
-    rs = await request.json()
+def endpoint(rs: dict = Body(...)):
     rs["state"] = 1
     return ORJSONResponse(status_code=200, content = rs)                 

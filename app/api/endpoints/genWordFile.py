@@ -1,7 +1,7 @@
 from typing import Any, List
 from fastapi import FastAPI, WebSocket, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, ORJSONResponse
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlmodel import select, Session, and_
 from sqlalchemy.sql.expression import func
 from app.api import deps
@@ -33,8 +33,7 @@ router = APIRouter(prefix="/genWordFile")
 
 # 接口连接
 @router.post("")
-async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
-    rs = await request.json()
+def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
     # 最后结果
     return_format_json = {
         "link": "",

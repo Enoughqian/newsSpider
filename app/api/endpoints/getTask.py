@@ -23,7 +23,7 @@ router = APIRouter(prefix="/getTask")
 
 # 接口
 @router.get("")  
-async def endpoint(taskname, num = 10, limit_time = 5, db: Session = Depends(deps.get_db), ):
+def endpoint(taskname, num = 10, limit_time = 5, db: Session = Depends(deps.get_db), ):
     '''
         任务类型:
             recTitle: 识别标题

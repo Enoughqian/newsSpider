@@ -1,7 +1,7 @@
 from typing import Any, List
 from fastapi import FastAPI, WebSocket, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, ORJSONResponse
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlmodel import select, Session, and_
 from sqlalchemy.sql.expression import func
 from app.api import deps
@@ -33,7 +33,7 @@ router = APIRouter(prefix="/recallTask")
 
 # 接口连接
 @router.post("")  
-async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
+def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
     '''
         任务类型:
             recTitle: 识别标题
@@ -53,7 +53,6 @@ async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
                 id: result
 
     '''
-    rs = await request.json()
     taskname = rs["taskname"]
     return_format_json = {
         "success_num": 0,

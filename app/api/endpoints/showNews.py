@@ -37,7 +37,7 @@ def custom_line_break(text):
 
 # 接口连接
 @router.get("", response_class=HTMLResponse)
-async def endpoint(id, db: Session = Depends(deps.get_db), ):
+def endpoint(id, db: Session = Depends(deps.get_db), ):
     
     # 获取文本信息
     smt = select(

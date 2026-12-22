@@ -24,7 +24,7 @@ router = APIRouter(prefix="/getSingleInfo")
 
 # 接口连接
 @router.get("")  
-async def endpoint(unique_id, db: Session = Depends(deps.get_db), ):
+def endpoint(unique_id, db: Session = Depends(deps.get_db), ):
     
     return_format_json = {
         "info": {},

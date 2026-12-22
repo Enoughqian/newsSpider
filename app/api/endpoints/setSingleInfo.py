@@ -1,7 +1,7 @@
 from typing import Any, List
 from fastapi import FastAPI, WebSocket, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, ORJSONResponse
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlmodel import select, Session, and_
 from sqlalchemy.sql.expression import func
 from app.api import deps
@@ -71,14 +71,13 @@ def ingest_source_for(platform_id: str) -> str:
 # 接口任务: 编辑信息, 保存某一条的某一个项目的编辑结果,保存到detail表中; 当前条编辑完后, 数据保存到detail表和正式表中
 
 @router.post("")  
-async def endpoint(request: Request, db: Session = Depends(deps.get_db), ):
+def endpoint(rs: dict = Body(...), db: Session = Depends(deps.get_db), ):
     
     return_format_json = {
         "err_code": 0,
         "msg": "处理成功!"
     }
     
-    rs = await request.json()
     # 设置的内容: 摘要、翻译、关键词、标题翻译
     try:
         unique_id = int(rs["id"])

@@ -24,7 +24,7 @@ router = APIRouter(prefix="/getCountry")
 
 # 接口连接
 @router.get("")  
-async def endpoint(db: Session = Depends(deps.get_db), ):
+def endpoint(db: Session = Depends(deps.get_db), ):
     return_format_json = {
         "data": [],
         "err_code": 0,
